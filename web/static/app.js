@@ -22,8 +22,8 @@
     const exportJsonBtn = document.getElementById("export-json-btn");
     const exportHtmlBtn = document.getElementById("export-html-btn");
 
-    const pillVt = document.getElementById("pill-vt");
-    const pillAi = document.getElementById("pill-ai");
+    const vtEnvHint = document.getElementById("vt-env-hint");
+    const geminiEnvHint = document.getElementById("gemini-env-hint");
 
     function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -34,12 +34,6 @@
 
     function clearNode(node) {
         while (node.firstChild) node.removeChild(node.firstChild);
-    }
-
-    function setStatusItem(node, dotClass, label) {
-        clearNode(node);
-        node.appendChild(el("span", `dot ${dotClass}`));
-        node.appendChild(document.createTextNode(label));
     }
 
     function formatBytes(bytes) {
@@ -154,15 +148,11 @@
             const resp = await fetch("/api/config");
             if (!resp.ok) return;
             const cfg = await resp.json();
-            if (cfg.vt_configured) {
-                setStatusItem(pillVt, "dot-ready", "VT: Configured");
-            } else {
-                setStatusItem(pillVt, "dot-muted", "VT: Optional");
+            if (cfg.vt_configured && vtEnvHint) {
+                vtEnvHint.textContent = "(.env key detected)";
             }
-            if (cfg.gemini_configured) {
-                setStatusItem(pillAi, "dot-ready", "Gemini: Configured");
-            } else {
-                setStatusItem(pillAi, "dot-muted", "Gemini: Optional");
+            if (cfg.gemini_configured && geminiEnvHint) {
+                geminiEnvHint.textContent = "(.env key detected)";
             }
             if (cfg.default_gemini_model) {
                 document.getElementById("input-gemini-model").placeholder = cfg.default_gemini_model;
@@ -171,7 +161,7 @@
                 document.getElementById("input-gemini-fallbacks").placeholder = cfg.fallback_gemini_models.join(", ");
             }
         } catch {
-            // Keep default indicators if config probe fails.
+            // Keep default hints if config probe fails.
         }
     }
 

@@ -19,9 +19,10 @@
                 <span class="brand-sub">Static Analysis Workbench</span>
             </div>
             <div class="status-strip" id="status-pills">
-                <span class="status-item"><span class="dot dot-ok"></span>Static Only</span>
-                <span class="status-item" id="pill-vt"><span class="dot dot-muted"></span>VT: Checking</span>
-                <span class="status-item" id="pill-ai"><span class="dot dot-muted"></span>Gemini: Checking</span>
+                <span class="header-tag">Read-Only Engine</span>
+                <span class="header-sep" aria-hidden="true">·</span>
+                <span class="header-meta">PE · YARA · IOC</span>
+                <a class="header-link" href="https://github.com/riya-varda/MalTrace" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
             </div>
         </div>
     </header>
@@ -72,11 +73,11 @@
                 <summary>Configuration &amp; API Keys</summary>
                 <div class="advanced-grid">
                     <label class="field">
-                        <span>VirusTotal API Key <em class="hint">(overrides <code>.env</code>)</em></span>
+                        <span>VirusTotal API Key <em class="hint" id="vt-env-hint">(overrides <code>.env</code>)</em></span>
                         <input type="password" id="input-vt-key" placeholder="Optional" autocomplete="off">
                     </label>
                     <label class="field">
-                        <span>Gemini API Key <em class="hint">(overrides <code>.env</code>)</em></span>
+                        <span>Gemini API Key <em class="hint" id="gemini-env-hint">(overrides <code>.env</code>)</em></span>
                         <input type="password" id="input-gemini-key" placeholder="Optional" autocomplete="off">
                     </label>
                     <label class="field">
