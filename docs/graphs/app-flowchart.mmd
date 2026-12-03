@@ -1,0 +1,70 @@
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#fafafa"
+    primaryColor: "#dae8fc"
+    primaryTextColor: "#1a1a1a"
+    primaryBorderColor: "#6c8ebf"
+    lineColor: "#666666"
+    secondaryColor: "#fff2cc"
+    tertiaryColor: "#d5e8d4"
+    clusterBkg: "#f0f4f8"
+    clusterBorder: "#b0b0b0"
+    nodeBorder: "#888888"
+    defaultLinkColor: "#888888"
+---
+
+flowchart TD
+    classDef input fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
+    classDef core fill:#eceff1,stroke:#455a64,stroke-width:2px,color:#263238
+    classDef feature fill:#fff8e1,stroke:#ffa000,stroke-width:2px,color:#e65100
+    classDef intel fill:#e0f2f1,stroke:#00897b,stroke-width:2px,color:#004d40
+    classDef ai fill:#f3e5f5,stroke:#8e24aa,stroke-width:2px,color:#4a148c
+    classDef report fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+
+    TargetFile["📄 Target File"]:::input
+
+    StaticAnalyzer["🔍 Static Analyzer"]:::core
+
+    FileInfo["📋 File Info"]:::feature
+    Hashes["🔑 Hashes"]:::feature
+    PEAnalysis["⚙️ PE Analysis"]:::feature
+    IOCs["🎯 IOC Extraction"]:::feature
+    YARA["🛡️ YARA Scanning"]:::feature
+    Packing["📦 Packing Detection"]:::feature
+
+    VirusTotal["🦠 VirusTotal API"]:::intel
+
+    Results["📊 Static Analysis Results"]:::ai
+    Gemini["✨ AI Analysis (Gemini)"]:::ai
+    Assessment["💡 AI Assessment"]:::ai
+
+    JSONReport["📜 JSON Report"]:::report
+    HTMLReport["🌐 HTML Report"]:::report
+
+    TargetFile --> StaticAnalyzer
+
+    StaticAnalyzer --> FileInfo
+    StaticAnalyzer --> Hashes
+    StaticAnalyzer --> PEAnalysis
+    StaticAnalyzer --> IOCs
+    StaticAnalyzer --> YARA
+    StaticAnalyzer --> Packing
+
+    Hashes -->|SHA-256 hash| VirusTotal
+
+    FileInfo --> Results
+    Hashes --> Results
+    PEAnalysis --> Results
+    IOCs --> Results
+    YARA --> Results
+    Packing --> Results
+    VirusTotal --> Results
+
+    Results --> Gemini
+    Gemini --> Assessment
+
+    Results --> JSONReport
+    Assessment --> HTMLReport
+    Assessment --> JSONReport
