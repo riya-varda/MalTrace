@@ -36,6 +36,12 @@
         while (node.firstChild) node.removeChild(node.firstChild);
     }
 
+    function setStatusItem(node, dotClass, label) {
+        clearNode(node);
+        node.appendChild(el("span", `dot ${dotClass}`));
+        node.appendChild(document.createTextNode(label));
+    }
+
     function formatBytes(bytes) {
         if (bytes === null || bytes === undefined) return "N/A";
         if (bytes < 1024) return `${bytes} B`;
@@ -70,7 +76,7 @@
                 btn.textContent = "Copied";
                 setTimeout(() => { btn.textContent = label; }, 1400);
             } catch {
-                btn.textContent = "Copy failed";
+                btn.textContent = "Failed";
             }
         });
         return btn;
@@ -89,19 +95,19 @@
     function setLoading(loading) {
         analyzeBtn.disabled = loading || !selectedFile;
         analyzeSpinner.classList.toggle("hidden", !loading);
-        analyzeBtnText.textContent = loading ? "Analyzing…" : "Analyze Sample";
+        analyzeBtnText.textContent = loading ? "Analyzing…" : "Run Static Analysis";
         statusText.textContent = loading
-            ? `Running static analysis on ${selectedFile ? selectedFile.name : "sample"}…`
+            ? `Inspecting ${selectedFile ? selectedFile.name : "sample"}…`
             : selectedFile
-                ? `Ready to analyze ${selectedFile.name} (${formatBytes(selectedFile.size)})`
-                : "Select a file to begin static triage.";
+                ? `${selectedFile.name} (${formatBytes(selectedFile.size)}) ready for inspection.`
+                : "Select a binary to begin.";
     }
 
     function selectFile(file) {
         if (!file) return;
         selectedFile = file;
         dropzoneTitle.textContent = file.name;
-        dropzoneSub.textContent = `${formatBytes(file.size)} — Click or drop another file to replace`;
+        dropzoneSub.textContent = `${formatBytes(file.size)} — click or drop another file to replace`;
         showError("");
         setLoading(false);
     }
@@ -149,18 +155,14 @@
             if (!resp.ok) return;
             const cfg = await resp.json();
             if (cfg.vt_configured) {
-                pillVt.textContent = "VT: .env Ready";
-                pillVt.className = "pill pill-ready";
+                setStatusItem(pillVt, "dot-ready", "VT: Configured");
             } else {
-                pillVt.textContent = "VT: Key Optional";
-                pillVt.className = "pill pill-muted";
+                setStatusItem(pillVt, "dot-muted", "VT: Optional");
             }
             if (cfg.gemini_configured) {
-                pillAi.textContent = "Gemini: .env Ready";
-                pillAi.className = "pill pill-ready";
+                setStatusItem(pillAi, "dot-ready", "Gemini: Configured");
             } else {
-                pillAi.textContent = "Gemini: Key Optional";
-                pillAi.className = "pill pill-muted";
+                setStatusItem(pillAi, "dot-muted", "Gemini: Optional");
             }
             if (cfg.default_gemini_model) {
                 document.getElementById("input-gemini-model").placeholder = cfg.default_gemini_model;
@@ -169,7 +171,7 @@
                 document.getElementById("input-gemini-fallbacks").placeholder = cfg.fallback_gemini_models.join(", ");
             }
         } catch {
-            // Keep default badges if config probe fails.
+            // Keep default indicators if config probe fails.
         }
     }
 
@@ -292,130 +294,129 @@
     function renderKpis(data) {
         clearNode(kpiGrid);
 
-        // Packing KPI
+        // Packing
         const packing = data.packing;
-        const packingCard = el("div", "kpi-card");
-        packingCard.appendChild(el("div", "kpi-label", "Packing Risk"));
+        const packingCell = el("div", "kpi-cell");
+        packingCell.appendChild(el("div", "kpi-label", "Packing Risk"));
         if (!packing) {
-            packingCard.appendChild(el("div", "kpi-value muted", "Skipped"));
+            packingCell.appendChild(el("div", "kpi-value muted", "Skipped"));
         } else if (!packing.is_pe) {
-            packingCard.appendChild(el("div", "kpi-value muted", "Not PE"));
-            packingCard.appendChild(el("div", "kpi-sub", "Entropy/packing checks apply to PE files"));
+            packingCell.appendChild(el("div", "kpi-value muted", "Non-PE"));
+            packingCell.appendChild(el("div", "kpi-sub", "Applies to PE binaries"));
         } else {
             const val = el("div", "kpi-value");
             val.appendChild(el("span", `badge ${severityBadgeClass(packing.level)}`, `${packing.level} · ${Number(packing.score || 0).toFixed(0)}/100`));
-            packingCard.appendChild(val);
+            packingCell.appendChild(val);
             const meter = el("div", "meter");
             const fill = el("div", "meter-fill");
             const score = Math.min(100, Math.max(0, Number(packing.score || 0)));
             fill.style.width = `${score}%`;
             fill.style.background = score >= 70 ? "var(--red)" : score >= 40 ? "var(--amber)" : "var(--green)";
             meter.appendChild(fill);
-            packingCard.appendChild(meter);
+            packingCell.appendChild(meter);
         }
-        kpiGrid.appendChild(packingCard);
+        kpiGrid.appendChild(packingCell);
 
-        // YARA KPI
+        // YARA
         const yara = data.yara;
-        const yaraCard = el("div", "kpi-card");
-        yaraCard.appendChild(el("div", "kpi-label", "YARA Matches"));
+        const yaraCell = el("div", "kpi-cell");
+        yaraCell.appendChild(el("div", "kpi-label", "YARA Matches"));
         if (!yara) {
-            yaraCard.appendChild(el("div", "kpi-value muted", "Skipped"));
+            yaraCell.appendChild(el("div", "kpi-value muted", "Skipped"));
         } else {
             const count = Number(yara.count || 0);
-            yaraCard.appendChild(el("div", "kpi-value", String(count)));
-            yaraCard.appendChild(el("div", "kpi-sub", count > 0 ? "Rule matches found" : "No YARA rules matched"));
+            yaraCell.appendChild(el("div", "kpi-value mono", String(count)));
+            yaraCell.appendChild(el("div", "kpi-sub", count > 0 ? "Rule matches found" : "No rules matched"));
         }
-        kpiGrid.appendChild(yaraCard);
+        kpiGrid.appendChild(yaraCell);
 
-        // IOCs KPI
+        // IOCs
         const iocs = data.indicators;
-        const iocCard = el("div", "kpi-card");
-        iocCard.appendChild(el("div", "kpi-label", "IOCs Extracted"));
+        const iocCell = el("div", "kpi-cell");
+        iocCell.appendChild(el("div", "kpi-label", "Indicators"));
         if (!iocs) {
-            iocCard.appendChild(el("div", "kpi-value muted", "Skipped"));
+            iocCell.appendChild(el("div", "kpi-value muted", "Skipped"));
         } else {
             const totalIocs = Object.values(iocs).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
-            iocCard.appendChild(el("div", "kpi-value", String(totalIocs)));
-            iocCard.appendChild(el("div", "kpi-sub", `${Object.keys(iocs).length} active categories`));
+            iocCell.appendChild(el("div", "kpi-value mono", String(totalIocs)));
+            iocCell.appendChild(el("div", "kpi-sub", `${Object.keys(iocs).length} active categories`));
         }
-        kpiGrid.appendChild(iocCard);
+        kpiGrid.appendChild(iocCell);
 
-        // VirusTotal KPI
+        // VirusTotal
         const vt = data.vt;
-        const vtCard = el("div", "kpi-card");
-        vtCard.appendChild(el("div", "kpi-label", "VirusTotal"));
+        const vtCell = el("div", "kpi-cell");
+        vtCell.appendChild(el("div", "kpi-label", "VirusTotal"));
         if (!vt) {
-            vtCard.appendChild(el("div", "kpi-value muted", "Not Queried"));
+            vtCell.appendChild(el("div", "kpi-value muted", "Not Queried"));
         } else if (vt.status === "found") {
             const mal = vt.malicious || 0;
             const tot = vt.total_engines || 0;
             const badgeClass = mal > 0 ? "badge-high" : (vt.suspicious || 0) > 0 ? "badge-medium" : "badge-low";
             const val = el("div", "kpi-value");
             val.appendChild(el("span", `badge ${badgeClass}`, `${mal}/${tot} Detections`));
-            vtCard.appendChild(val);
-            vtCard.appendChild(el("div", "kpi-sub", `${vt.suspicious || 0} suspicious · ${vt.undetected || 0} undetected`));
+            vtCell.appendChild(val);
+            vtCell.appendChild(el("div", "kpi-sub", `${vt.suspicious || 0} suspicious · ${vt.undetected || 0} undetected`));
         } else if (vt.status === "not_found") {
-            vtCard.appendChild(el("div", "kpi-value", "Not Found"));
-            vtCard.appendChild(el("div", "kpi-sub", "Hash unknown to VirusTotal"));
+            vtCell.appendChild(el("div", "kpi-value", "Not Found"));
+            vtCell.appendChild(el("div", "kpi-sub", "Hash not indexed"));
         } else {
-            vtCard.appendChild(el("div", "kpi-value", "Error"));
-            vtCard.appendChild(el("div", "kpi-sub", vt.error || "Lookup failed"));
+            vtCell.appendChild(el("div", "kpi-value", "Error"));
+            vtCell.appendChild(el("div", "kpi-sub", vt.error || "Lookup failed"));
         }
-        kpiGrid.appendChild(vtCard);
+        kpiGrid.appendChild(vtCell);
 
-        // AI KPI
-        const aiCard = el("div", "kpi-card");
-        aiCard.appendChild(el("div", "kpi-label", "Gemini AI Verdict"));
+        // AI Verdict
+        const aiCell = el("div", "kpi-cell");
+        aiCell.appendChild(el("div", "kpi-label", "AI Assessment"));
         if (data.ai && data.ai.assessment && data.ai.assessment.ai_analysis) {
             const analysis = data.ai.assessment.ai_analysis;
             const val = el("div", "kpi-value");
             val.appendChild(el("span", `badge ${severityBadgeClass(analysis.verdict)}`, analysis.verdict || "inconclusive"));
-            aiCard.appendChild(val);
-            aiCard.appendChild(el("div", "kpi-sub", `Confidence: ${analysis.confidence || "N/A"} (${data.ai.model || ""})`));
+            aiCell.appendChild(val);
+            aiCell.appendChild(el("div", "kpi-sub", `Confidence: ${analysis.confidence || "N/A"}`));
         } else if (data.ai_error) {
-            aiCard.appendChild(el("div", "kpi-value", "Unavailable"));
-            aiCard.appendChild(el("div", "kpi-sub", data.ai_error));
+            aiCell.appendChild(el("div", "kpi-value", "Unavailable"));
+            aiCell.appendChild(el("div", "kpi-sub", data.ai_error));
         } else {
-            aiCard.appendChild(el("div", "kpi-value muted", "Not Run"));
+            aiCell.appendChild(el("div", "kpi-value muted", "Not Run"));
         }
-        kpiGrid.appendChild(aiCard);
+        kpiGrid.appendChild(aiCell);
     }
 
     function renderOverview(data) {
         const panel = document.getElementById("panel-overview");
         clearNode(panel);
 
-        const metaCard = el("div", "card");
-        metaCard.appendChild(el("h3", "section-title", "File Summary"));
+        const metaBlock = el("div", "panel-block");
+        metaBlock.appendChild(el("h3", "section-title", "File Summary"));
         const dl = el("dl", "kv-grid");
-        const items = [
+        [
             ["File Name", data.file || "N/A"],
             ["File Type", data.type || "Not checked"],
             ["File Size", data.size !== undefined ? `${formatBytes(data.size)} (${data.size} bytes)` : "Not checked"],
-            ["YARA Rules Dir", data.yara_rules_dir || "Default"],
-        ];
-        items.forEach(([k, v]) => {
+            ["YARA Rules Directory", data.yara_rules_dir || "Default"],
+        ].forEach(([k, v]) => {
             const box = el("div", "kv-item");
             box.appendChild(el("dt", null, k));
             box.appendChild(el("dd", null, v));
             dl.appendChild(box);
         });
-        metaCard.appendChild(dl);
-        panel.appendChild(metaCard);
+        metaBlock.appendChild(dl);
+        panel.appendChild(metaBlock);
 
         if (data.hashes) {
-            const hashCard = el("div", "card");
-            hashCard.appendChild(el("h3", "section-title", "Cryptographic Hashes"));
+            const hashBlock = el("div", "panel-block");
+            hashBlock.appendChild(el("h3", "section-title", "Cryptographic Hashes"));
             ["md5", "sha1", "sha256"].forEach((algo) => {
                 if (!data.hashes[algo]) return;
                 const row = el("div", "hash-row");
                 row.appendChild(el("span", "hash-label", algo.toUpperCase()));
                 row.appendChild(el("span", "hash-val", data.hashes[algo]));
                 row.appendChild(makeCopyButton(data.hashes[algo]));
-                hashCard.appendChild(row);
+                hashBlock.appendChild(row);
             });
-            panel.appendChild(hashCard);
+            panel.appendChild(hashBlock);
         }
     }
 
@@ -424,16 +425,16 @@
         clearNode(panel);
         const pe = data.pe;
         if (!pe) {
-            panel.appendChild(el("div", "card muted", "PE analysis was not enabled for this run."));
+            panel.appendChild(el("p", "muted", "PE analysis was not enabled for this run."));
             return;
         }
         if (pe.error) {
-            panel.appendChild(el("div", "card", `PE Inspection: ${pe.error}`));
+            panel.appendChild(el("p", "muted", `PE Inspection: ${pe.error}`));
             return;
         }
 
-        const hdrCard = el("div", "card");
-        hdrCard.appendChild(el("h3", "section-title", "PE Headers"));
+        const hdrBlock = el("div", "panel-block");
+        hdrBlock.appendChild(el("h3", "section-title", "PE Headers"));
         const dl = el("dl", "kv-grid");
         [
             ["Entry Point", pe.entry_point || "N/A"],
@@ -448,14 +449,13 @@
             box.appendChild(el("dd", null, v));
             dl.appendChild(box);
         });
-        hdrCard.appendChild(dl);
-        panel.appendChild(hdrCard);
+        hdrBlock.appendChild(dl);
+        panel.appendChild(hdrBlock);
 
-        // Sections table
-        const secCard = el("div", "card");
-        secCard.appendChild(el("h3", "section-title", `PE Sections (${(pe.sections || []).length})`));
+        const secBlock = el("div", "panel-block");
+        secBlock.appendChild(el("h3", "section-title", `PE Sections (${(pe.sections || []).length})`));
         if (!pe.sections || pe.sections.length === 0) {
-            secCard.appendChild(el("p", "muted", "No sections present."));
+            secBlock.appendChild(el("p", "muted", "No sections present."));
         } else {
             const wrap = el("div", "table-wrap");
             const table = el("table", "data-table");
@@ -491,20 +491,19 @@
             });
             table.appendChild(tbody);
             wrap.appendChild(table);
-            secCard.appendChild(wrap);
+            secBlock.appendChild(wrap);
         }
-        panel.appendChild(secCard);
+        panel.appendChild(secBlock);
 
-        // Imports
-        const impCard = el("div", "card");
-        impCard.appendChild(el("h3", "section-title", `PE Imports (${(pe.imports || []).length} DLLs)`));
+        const impBlock = el("div", "panel-block");
+        impBlock.appendChild(el("h3", "section-title", `PE Imports (${(pe.imports || []).length} DLLs)`));
         if (!pe.imports || pe.imports.length === 0) {
-            impCard.appendChild(el("p", "muted", "No import directory entries found."));
+            impBlock.appendChild(el("p", "muted", "No import directory entries found."));
         } else {
             const search = el("input", "search-input");
             search.placeholder = "Filter DLLs or imported APIs…";
-            search.style.marginBottom = "12px";
-            impCard.appendChild(search);
+            search.style.marginBottom = "10px";
+            impBlock.appendChild(search);
 
             const listWrap = el("div");
             const renderImportList = (query) => {
@@ -520,7 +519,7 @@
 
                     const det = el("details", "dll-item");
                     if (q) det.open = true;
-                    det.appendChild(el("summary", null, `${dll} (${filteredFuncs.length} functions)`));
+                    det.appendChild(el("summary", null, `${dll} (${filteredFuncs.length})`));
                     const pills = el("div", "fn-pills");
                     filteredFuncs.forEach((fn) => pills.appendChild(el("span", "fn-pill", fn)));
                     det.appendChild(pills);
@@ -532,23 +531,22 @@
             };
             search.addEventListener("input", () => renderImportList(search.value));
             renderImportList("");
-            impCard.appendChild(listWrap);
+            impBlock.appendChild(listWrap);
         }
-        panel.appendChild(impCard);
+        panel.appendChild(impBlock);
 
-        // Exports & Resources
         if ((pe.exports && pe.exports.length) || (pe.resources && pe.resources.length)) {
-            const extraCard = el("div", "card");
+            const extraBlock = el("div", "panel-block");
             if (pe.exports && pe.exports.length) {
-                extraCard.appendChild(el("h3", "section-title", `PE Exports (${pe.exports.length})`));
+                extraBlock.appendChild(el("h3", "section-title", `PE Exports (${pe.exports.length})`));
                 const pills = el("div", "fn-pills");
                 pe.exports.forEach((exp) => pills.appendChild(el("span", "fn-pill", exp)));
-                extraCard.appendChild(pills);
+                extraBlock.appendChild(pills);
             }
             if (pe.resources && pe.resources.length) {
                 const resTitle = el("h3", "section-title", `PE Resources (${pe.resources.length})`);
                 if (pe.exports && pe.exports.length) resTitle.style.marginTop = "16px";
-                extraCard.appendChild(resTitle);
+                extraBlock.appendChild(resTitle);
                 const wrap = el("div", "table-wrap");
                 const table = el("table", "data-table");
                 const thead = el("thead");
@@ -567,9 +565,9 @@
                 });
                 table.appendChild(tbody);
                 wrap.appendChild(table);
-                extraCard.appendChild(wrap);
+                extraBlock.appendChild(wrap);
             }
-            panel.appendChild(extraCard);
+            panel.appendChild(extraBlock);
         }
     }
 
@@ -578,17 +576,17 @@
         clearNode(panel);
         const iocs = data.indicators;
         if (!iocs) {
-            panel.appendChild(el("div", "card muted", "IOC extraction was not enabled for this run."));
+            panel.appendChild(el("p", "muted", "IOC extraction was not enabled for this run."));
             return;
         }
         const entries = Object.entries(iocs).filter(([, list]) => Array.isArray(list) && list.length > 0);
         if (entries.length === 0) {
-            panel.appendChild(el("div", "card muted", "No indicators of compromise discovered in extracted strings."));
+            panel.appendChild(el("p", "muted", "No indicators of compromise discovered in extracted strings."));
             return;
         }
 
-        const card = el("div", "card");
-        card.appendChild(el("h3", "section-title", "Extracted Indicators of Compromise"));
+        const block = el("div", "panel-block");
+        block.appendChild(el("h3", "section-title", "Extracted Indicators of Compromise"));
 
         const labels = {
             ips: "IPs",
@@ -627,7 +625,8 @@
                 });
             });
             if (!list.firstChild) {
-                list.appendChild(el("li", "muted", "No indicators match the current filter."));
+                const empty = el("li", "ioc-item muted", "No indicators match the current filter.");
+                list.appendChild(empty);
             }
         };
 
@@ -652,50 +651,46 @@
         search.addEventListener("input", renderList);
         toolbar.appendChild(pillsWrap);
         toolbar.appendChild(search);
-        card.appendChild(toolbar);
-        card.appendChild(list);
+        block.appendChild(toolbar);
+        block.appendChild(list);
         renderList();
-        panel.appendChild(card);
+        panel.appendChild(block);
     }
 
     function renderYaraAndPacking(data) {
         const panel = document.getElementById("panel-yara");
         clearNode(panel);
 
-        // YARA
-        const yaraCard = el("div", "card");
-        yaraCard.appendChild(el("h3", "section-title", "YARA Rule Matches"));
+        const yaraBlock = el("div", "panel-block");
+        yaraBlock.appendChild(el("h3", "section-title", "YARA Rule Matches"));
         const yara = data.yara;
         if (!yara) {
-            yaraCard.appendChild(el("p", "muted", "YARA scanning was not enabled for this run."));
+            yaraBlock.appendChild(el("p", "muted", "YARA scanning was not enabled for this run."));
         } else {
             if (Array.isArray(yara.errors) && yara.errors.length > 0) {
                 const errBox = el("div", "alert alert-error");
                 errBox.style.marginTop = "0";
                 errBox.style.marginBottom = "12px";
                 errBox.textContent = yara.errors.join(" | ");
-                yaraCard.appendChild(errBox);
+                yaraBlock.appendChild(errBox);
             }
             const matches = yara.matched_rules || [];
             if (matches.length === 0) {
-                yaraCard.appendChild(el("p", "muted", "No YARA rules matched."));
+                yaraBlock.appendChild(el("p", "muted", "No YARA rules matched."));
             } else {
                 matches.forEach((m) => {
                     const box = el("div", "finding-card");
                     const head = el("div", "finding-head");
                     head.appendChild(el("span", "finding-title mono", m.rule || "Unknown Rule"));
-                    const badges = el("div");
                     const sev = (m.meta && m.meta.severity) || "info";
-                    badges.appendChild(el("span", `badge ${severityBadgeClass(sev)}`, sev));
+                    head.appendChild(el("span", `badge ${severityBadgeClass(sev)}`, sev));
                     box.appendChild(head);
-                    head.appendChild(badges);
 
                     if (m.meta && m.meta.description) {
                         box.appendChild(el("p", "muted", m.meta.description));
                     }
                     if (Array.isArray(m.tags) && m.tags.length > 0) {
-                        const tagsP = el("p", "muted", `Tags: ${m.tags.join(", ")} · Namespace: ${m.namespace || "default"}`);
-                        box.appendChild(tagsP);
+                        box.appendChild(el("p", "muted", `Tags: ${m.tags.join(", ")} · Namespace: ${m.namespace || "default"}`));
                     }
                     if (Array.isArray(m.matched_strings_summary) && m.matched_strings_summary.length > 0) {
                         const pills = el("div", "fn-pills");
@@ -705,20 +700,19 @@
                         });
                         box.appendChild(pills);
                     }
-                    yaraCard.appendChild(box);
+                    yaraBlock.appendChild(box);
                 });
             }
         }
-        panel.appendChild(yaraCard);
+        panel.appendChild(yaraBlock);
 
-        // Packing
-        const packCard = el("div", "card");
-        packCard.appendChild(el("h3", "section-title", "Packing Heuristics"));
+        const packBlock = el("div", "panel-block");
+        packBlock.appendChild(el("h3", "section-title", "Packing Heuristics"));
         const packing = data.packing;
         if (!packing) {
-            packCard.appendChild(el("p", "muted", "Packing detection was not enabled for this run."));
+            packBlock.appendChild(el("p", "muted", "Packing detection was not enabled for this run."));
         } else if (!packing.is_pe) {
-            packCard.appendChild(el("p", "muted", "Target file is not a valid PE binary."));
+            packBlock.appendChild(el("p", "muted", "Target file is not a valid PE binary."));
         } else {
             const dl = el("dl", "kv-grid");
             [
@@ -732,33 +726,33 @@
                 item.appendChild(el("dd", null, v));
                 dl.appendChild(item);
             });
-            packCard.appendChild(dl);
+            packBlock.appendChild(dl);
 
             if (Array.isArray(packing.high_entropy_sections) && packing.high_entropy_sections.length > 0) {
                 const sub = el("h4", "section-title", "High-Entropy Sections (> 7.0)");
                 sub.style.marginTop = "14px";
-                packCard.appendChild(sub);
+                packBlock.appendChild(sub);
                 const pills = el("div", "fn-pills");
                 packing.high_entropy_sections.forEach((s) => {
                     pills.appendChild(el("span", "fn-pill", `${s.name}: ${Number(s.entropy).toFixed(2)}`));
                 });
-                packCard.appendChild(pills);
+                packBlock.appendChild(pills);
             }
         }
-        panel.appendChild(packCard);
+        panel.appendChild(packBlock);
     }
 
     function renderStrings(data) {
         const panel = document.getElementById("panel-strings");
         clearNode(panel);
-        const card = el("div", "card");
-        card.appendChild(el("h3", "section-title", "Extracted Strings Preview"));
+        const block = el("div", "panel-block");
+        block.appendChild(el("h3", "section-title", "Extracted Strings Preview"));
         if (!Array.isArray(data.strings)) {
-            card.appendChild(el("p", "muted", "Enable 'Strings Preview' before analyzing to inspect ASCII and UTF-16LE strings."));
-            panel.appendChild(card);
+            block.appendChild(el("p", "muted", "Enable 'Strings Preview' before running analysis to inspect ASCII and UTF-16LE strings."));
+            panel.appendChild(block);
             return;
         }
-        card.appendChild(
+        block.appendChild(
             el(
                 "p",
                 "muted",
@@ -768,7 +762,7 @@
         const search = el("input", "search-input");
         search.placeholder = "Filter strings…";
         search.style.marginBottom = "10px";
-        card.appendChild(search);
+        block.appendChild(search);
 
         const box = el("div", "strings-box");
         const renderLines = (q) => {
@@ -786,20 +780,19 @@
         };
         search.addEventListener("input", () => renderLines(search.value));
         renderLines("");
-        card.appendChild(box);
-        panel.appendChild(card);
+        block.appendChild(box);
+        panel.appendChild(block);
     }
 
     function renderIntelAndAi(data) {
         const panel = document.getElementById("panel-intel");
         clearNode(panel);
 
-        // VirusTotal
-        const vtCard = el("div", "card");
-        vtCard.appendChild(el("h3", "section-title", "VirusTotal Hash Reputation"));
+        const vtBlock = el("div", "panel-block");
+        vtBlock.appendChild(el("h3", "section-title", "VirusTotal Hash Reputation"));
         const vt = data.vt;
         if (!vt) {
-            vtCard.appendChild(el("p", "muted", "VirusTotal lookup was not enabled for this run."));
+            vtBlock.appendChild(el("p", "muted", "VirusTotal lookup was not enabled for this run."));
         } else if (vt.status === "found") {
             const dl = el("dl", "kv-grid");
             [
@@ -814,36 +807,36 @@
                 item.appendChild(el("dd", null, v));
                 dl.appendChild(item);
             });
-            vtCard.appendChild(dl);
+            vtBlock.appendChild(dl);
             if (vt.permalink) {
                 const p = el("p");
                 p.style.marginTop = "10px";
-                const link = el("a", null, "Open VirusTotal Report ↗");
+                const link = el("a", null, "Open VirusTotal Report →");
                 link.href = vt.permalink;
                 link.target = "_blank";
                 link.rel = "noopener noreferrer";
                 link.style.color = "var(--accent)";
+                link.style.fontWeight = "600";
                 p.appendChild(link);
-                vtCard.appendChild(p);
+                vtBlock.appendChild(p);
             }
         } else if (vt.status === "not_found") {
-            vtCard.appendChild(el("p", "muted", "File hash not found in VirusTotal database."));
+            vtBlock.appendChild(el("p", "muted", "File hash not found in VirusTotal database."));
         } else {
             const err = el("div", "alert alert-error", vt.error || "VirusTotal lookup failed.");
             err.style.marginTop = "0";
-            vtCard.appendChild(err);
+            vtBlock.appendChild(err);
         }
-        panel.appendChild(vtCard);
+        panel.appendChild(vtBlock);
 
-        // Gemini AI
-        const aiCard = el("div", "card");
-        aiCard.appendChild(el("h3", "section-title", "Gemini AI Assessment"));
+        const aiBlock = el("div", "panel-block");
+        aiBlock.appendChild(el("h3", "section-title", "Gemini AI Assessment"));
         if (data.ai_error) {
             const err = el("div", "alert alert-error", data.ai_error);
             err.style.marginTop = "0";
-            aiCard.appendChild(err);
+            aiBlock.appendChild(err);
         } else if (!data.ai || !data.ai.assessment) {
-            aiCard.appendChild(el("p", "muted", "Gemini AI assessment was not enabled for this run."));
+            aiBlock.appendChild(el("p", "muted", "Gemini AI assessment was not enabled for this run."));
         } else {
             const assessment = data.ai.assessment;
             const summaryObj = assessment.ai_analysis || {};
@@ -856,22 +849,20 @@
             badgeWrap.appendChild(confBadge);
             head.appendChild(badgeWrap);
             head.appendChild(el("span", "muted mono", data.ai.model || ""));
-            aiCard.appendChild(head);
+            aiBlock.appendChild(head);
 
-            aiCard.appendChild(el("p", null, summaryObj.summary || "No summary provided."));
+            aiBlock.appendChild(el("p", null, summaryObj.summary || "No summary provided."));
 
             const findings = assessment.findings || summaryObj.findings || [];
             if (Array.isArray(findings) && findings.length > 0) {
                 const fTitle = el("h4", "section-title", `Findings (${findings.length})`);
                 fTitle.style.marginTop = "14px";
-                aiCard.appendChild(fTitle);
+                aiBlock.appendChild(fTitle);
                 findings.forEach((f) => {
                     const fBox = el("div", "finding-card");
                     const fHead = el("div", "finding-head");
                     fHead.appendChild(el("span", "finding-title", f.title || "Finding"));
-                    const fBadges = el("div");
-                    fBadges.appendChild(el("span", `badge ${severityBadgeClass(f.severity)}`, f.severity || "low"));
-                    fHead.appendChild(fBadges);
+                    fHead.appendChild(el("span", `badge ${severityBadgeClass(f.severity)}`, f.severity || "low"));
                     fBox.appendChild(fHead);
                     if (f.interpretation) fBox.appendChild(el("p", null, f.interpretation));
                     if (Array.isArray(f.evidence) && f.evidence.length > 0) {
@@ -882,20 +873,20 @@
                         fBox.appendChild(ul);
                     }
                     if (f.limitations) fBox.appendChild(el("p", "muted", `Limitation: ${f.limitations}`));
-                    aiCard.appendChild(fBox);
+                    aiBlock.appendChild(fBox);
                 });
             }
 
             if (Array.isArray(assessment.recommendations) && assessment.recommendations.length > 0) {
                 const rTitle = el("h4", "section-title", "Recommendations");
                 rTitle.style.marginTop = "14px";
-                aiCard.appendChild(rTitle);
+                aiBlock.appendChild(rTitle);
                 const ul = el("ul");
                 assessment.recommendations.forEach((rec) => ul.appendChild(el("li", null, rec)));
-                aiCard.appendChild(ul);
+                aiBlock.appendChild(ul);
             }
         }
-        panel.appendChild(aiCard);
+        panel.appendChild(aiBlock);
     }
 
     loadConfig();

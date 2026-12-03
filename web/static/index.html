@@ -3,81 +3,93 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>MalTrace — Static Malware Analysis Workbench</title>
+    <title>MalTrace — Static Analysis Workbench</title>
     <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
     <header class="topbar">
         <div class="topbar-inner">
             <div class="brand">
-                <div class="brand-mark" aria-hidden="true">MT</div>
-                <div>
-                    <h1>MalTrace</h1>
-                    <p class="brand-sub">Static Malware Analysis Workbench</p>
-                </div>
+                <svg class="brand-mark" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M12 3L4 7v5c0 5 3.4 8.6 8 9.9 4.6-1.3 8-4.9 8-9.9V7l-8-4z"/>
+                    <path d="M9 12l2 2 4-4"/>
+                </svg>
+                <span class="brand-name">MalTrace</span>
+                <span class="brand-sep" aria-hidden="true">/</span>
+                <span class="brand-sub">Static Analysis Workbench</span>
             </div>
-            <div class="status-pills" id="status-pills">
-                <span class="pill pill-safe">Static-Only · Never Executed</span>
-                <span class="pill pill-muted" id="pill-vt">VT: Checking…</span>
-                <span class="pill pill-muted" id="pill-ai">Gemini: Checking…</span>
+            <div class="status-strip" id="status-pills">
+                <span class="status-item"><span class="dot dot-ok"></span>Static Only</span>
+                <span class="status-item" id="pill-vt"><span class="dot dot-muted"></span>VT: Checking</span>
+                <span class="status-item" id="pill-ai"><span class="dot dot-muted"></span>Gemini: Checking</span>
             </div>
         </div>
     </header>
 
     <main class="container">
-        <section class="card upload-card" aria-label="Sample input and analysis options">
+        <section class="surface intake-card" aria-label="Sample input and analysis options">
+            <div class="section-eyebrow">01 — Sample Intake</div>
+
             <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Select or drop a binary file for static analysis">
                 <input type="file" id="file-input" hidden>
-                <div class="dropzone-icon" aria-hidden="true">⬆</div>
-                <div class="dropzone-title" id="dropzone-title">Drop a Windows PE or binary sample here, or click to browse</div>
-                <div class="dropzone-sub" id="dropzone-sub">Bytes are analyzed statically in an ephemeral directory and never executed. Max 100 MiB.</div>
+                <svg class="dropzone-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <line x1="12" y1="18" x2="12" y2="12"/>
+                    <polyline points="9 15 12 12 15 15"/>
+                </svg>
+                <div class="dropzone-copy">
+                    <div class="dropzone-title" id="dropzone-title">Select or drop a Windows PE / binary file</div>
+                    <div class="dropzone-sub" id="dropzone-sub">Inspected statically in an isolated temporary directory; bytes are never executed (max 100 MiB).</div>
+                </div>
+                <span class="dropzone-action">Browse</span>
             </div>
 
-            <div class="options-grid">
-                <div class="options-group">
-                    <span class="group-label">Local Static Modules</span>
-                    <div class="toggle-row">
-                        <label class="chip-toggle"><input type="checkbox" id="opt-type" checked><span>File Type</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-size" checked><span>Size</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-hashes" checked><span>Hashes</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-pe" checked><span>PE Structure</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-ioc" checked><span>IOCs</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-yara" checked><span>YARA</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-packing" checked><span>Packing</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-strings"><span>Strings Preview</span></label>
+            <div class="options-layout">
+                <div class="options-col">
+                    <span class="group-label">Static Modules</span>
+                    <div class="check-grid">
+                        <label class="check-item"><input type="checkbox" id="opt-type" checked><span>File Type</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-size" checked><span>File Size</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-hashes" checked><span>Cryptographic Hashes</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-pe" checked><span>PE Headers &amp; Sections</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-ioc" checked><span>IOC Extraction</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-yara" checked><span>YARA Rules</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-packing" checked><span>Packing Heuristics</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-strings"><span>Strings Preview</span></label>
                     </div>
                 </div>
-                <div class="options-group">
-                    <span class="group-label">External Integrations (Optional)</span>
-                    <div class="toggle-row">
-                        <label class="chip-toggle"><input type="checkbox" id="opt-vt"><span>VirusTotal (Hash Only)</span></label>
-                        <label class="chip-toggle"><input type="checkbox" id="opt-ai"><span>Gemini AI Assessment</span></label>
+                <div class="options-col options-col-narrow">
+                    <span class="group-label">External Lookups</span>
+                    <div class="check-stack">
+                        <label class="check-item"><input type="checkbox" id="opt-vt"><span>VirusTotal (SHA-256 hash only)</span></label>
+                        <label class="check-item"><input type="checkbox" id="opt-ai"><span>Gemini AI Assessment</span></label>
                     </div>
                 </div>
             </div>
 
             <details class="advanced-drawer">
-                <summary>Advanced Settings &amp; API Keys (Optional)</summary>
+                <summary>Configuration &amp; API Keys</summary>
                 <div class="advanced-grid">
                     <label class="field">
-                        <span>VirusTotal API Key (overrides <code>.env</code>)</span>
-                        <input type="password" id="input-vt-key" placeholder="Optional VT API key" autocomplete="off">
+                        <span>VirusTotal API Key <em class="hint">(overrides <code>.env</code>)</em></span>
+                        <input type="password" id="input-vt-key" placeholder="Optional" autocomplete="off">
                     </label>
                     <label class="field">
-                        <span>Gemini API Key (overrides <code>.env</code>)</span>
-                        <input type="password" id="input-gemini-key" placeholder="Optional Gemini API key" autocomplete="off">
+                        <span>Gemini API Key <em class="hint">(overrides <code>.env</code>)</em></span>
+                        <input type="password" id="input-gemini-key" placeholder="Optional" autocomplete="off">
                     </label>
                     <label class="field">
                         <span>Gemini Model</span>
                         <input type="text" id="input-gemini-model" placeholder="gemini-2.5-flash">
                     </label>
                     <label class="field">
-                        <span>Fallback Models (comma-separated)</span>
+                        <span>Fallback Models</span>
                         <input type="text" id="input-gemini-fallbacks" placeholder="gemini-2.5-flash-lite, gemini-2.0-flash">
                     </label>
                     <label class="field field-wide">
-                        <span>Custom YARA Rules Directory (local path on host)</span>
-                        <input type="text" id="input-yara-dir" placeholder="Leave blank to use bundled core/rules/">
+                        <span>Custom YARA Rules Directory <em class="hint">(local path)</em></span>
+                        <input type="text" id="input-yara-dir" placeholder="Default: core/rules/">
                     </label>
                 </div>
             </details>
@@ -85,52 +97,57 @@
             <div class="actions-bar">
                 <button type="button" class="btn btn-primary" id="analyze-btn" disabled>
                     <span class="spinner hidden" id="analyze-spinner" aria-hidden="true"></span>
-                    <span id="analyze-btn-text">Analyze Sample</span>
+                    <span id="analyze-btn-text">Run Static Analysis</span>
                 </button>
-                <span class="status-text" id="status-text">Select a file to begin static triage.</span>
+                <span class="status-text" id="status-text">Select a binary to begin.</span>
             </div>
 
             <div class="alert alert-error hidden" id="error-banner" role="alert"></div>
         </section>
 
         <section class="results hidden" id="results-section" aria-label="Static analysis results">
-            <div class="card results-header-card">
+            <div class="surface results-header-card">
                 <div class="results-title-block">
+                    <div class="section-eyebrow">02 — Triage Report</div>
                     <h2 id="res-filename">sample.exe</h2>
                     <p class="muted" id="res-meta">—</p>
                 </div>
                 <div class="export-actions">
                     <button type="button" class="btn btn-secondary" id="export-json-btn">Export JSON</button>
-                    <button type="button" class="btn btn-secondary hidden" id="export-html-btn">Download AI HTML Report</button>
+                    <button type="button" class="btn btn-secondary hidden" id="export-html-btn">Download HTML Report</button>
                 </div>
             </div>
 
             <div class="alert alert-warn hidden" id="warnings-banner"></div>
 
-            <div class="kpi-grid" id="kpi-grid"></div>
+            <div class="surface kpi-strip" id="kpi-grid"></div>
 
-            <div class="tabs-bar" role="tablist" aria-label="Analysis sections">
-                <button class="tab-btn active" role="tab" data-tab="overview" aria-selected="true">Overview &amp; Hashes</button>
-                <button class="tab-btn" role="tab" data-tab="pe" aria-selected="false">PE Structure</button>
-                <button class="tab-btn" role="tab" data-tab="iocs" aria-selected="false">IOCs</button>
-                <button class="tab-btn" role="tab" data-tab="yara" aria-selected="false">YARA &amp; Packing</button>
-                <button class="tab-btn" role="tab" data-tab="strings" aria-selected="false">Strings</button>
-                <button class="tab-btn" role="tab" data-tab="intel" aria-selected="false">VirusTotal &amp; AI</button>
-            </div>
+            <div class="surface workspace-card">
+                <div class="tabs-bar" role="tablist" aria-label="Analysis sections">
+                    <button class="tab-btn active" role="tab" data-tab="overview" aria-selected="true">Overview &amp; Hashes</button>
+                    <button class="tab-btn" role="tab" data-tab="pe" aria-selected="false">PE Structure</button>
+                    <button class="tab-btn" role="tab" data-tab="iocs" aria-selected="false">IOCs</button>
+                    <button class="tab-btn" role="tab" data-tab="yara" aria-selected="false">YARA &amp; Packing</button>
+                    <button class="tab-btn" role="tab" data-tab="strings" aria-selected="false">Strings</button>
+                    <button class="tab-btn" role="tab" data-tab="intel" aria-selected="false">VirusTotal &amp; AI</button>
+                </div>
 
-            <div class="tab-panels">
-                <div class="tab-panel active" id="panel-overview"></div>
-                <div class="tab-panel" id="panel-pe"></div>
-                <div class="tab-panel" id="panel-iocs"></div>
-                <div class="tab-panel" id="panel-yara"></div>
-                <div class="tab-panel" id="panel-strings"></div>
-                <div class="tab-panel" id="panel-intel"></div>
+                <div class="tab-panels">
+                    <div class="tab-panel active" id="panel-overview"></div>
+                    <div class="tab-panel" id="panel-pe"></div>
+                    <div class="tab-panel" id="panel-iocs"></div>
+                    <div class="tab-panel" id="panel-yara"></div>
+                    <div class="tab-panel" id="panel-strings"></div>
+                    <div class="tab-panel" id="panel-intel"></div>
+                </div>
             </div>
         </section>
     </main>
 
     <footer class="footer">
-        <p>MalTrace performs static analysis only. Handle suspicious binaries inside an isolated environment.</p>
+        <span>MalTrace Static Analysis Workbench</span>
+        <span aria-hidden="true">·</span>
+        <span>Samples are inspected read-only and never executed.</span>
     </footer>
 
     <script src="/static/app.js"></script>
