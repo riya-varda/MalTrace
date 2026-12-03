@@ -26,10 +26,12 @@ dev = ["pytest>=8"]
 
 [project.scripts]
 maltrace = "cli.main:main"
+maltrace-web = "web.server:main"
 
 [tool.setuptools]
-packages = ["ai", "cli", "core", "gui"]
+packages = ["ai", "cli", "core", "gui", "web"]
 
 [tool.setuptools.package-data]
 ai = ["prompt.txt", "templates/*.html"]
 core = ["rules/*.yar"]
+web = ["static/*"]

@@ -51,6 +51,12 @@ maltrace path/to/file.exe --ai --gemini-model gemini-2.5-flash --gemini-fallback
 
 # Run full analysis and export both JSON and HTML report
 maltrace path/to/file.exe --all --json --ai-report
+
+# Launch the interactive web workbench on http://127.0.0.1:8765
+maltrace --web
+
+# Launch the web workbench on a custom port without opening a browser
+maltrace --web --port 9000 --no-browser
 ```
 
 ### Analysis Flow

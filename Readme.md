@@ -109,6 +109,24 @@ Request a Gemini AI assessment and generate a standalone HTML report:
 maltrace path/to/sample.exe --ai --ai-report
 ```
 
+### Interactive Web Frontend
+
+Launch the local web workbench (binds to `127.0.0.1:8765` by default):
+
+```bash
+maltrace --web
+```
+
+Or directly via:
+
+```bash
+maltrace-web
+# or
+python web/server.py
+```
+
+The web workbench lets you drag and drop a sample, toggle analysis modules, inspect PE sections/imports/entropy bars, filter IOCs/YARA matches/strings, optionally run VirusTotal and Gemini AI assessments, and export JSON or HTML reports.
+
 See [`docs/usage.md`](docs/usage.md) for full CLI option reference and examples.
 
 ---
@@ -158,7 +176,8 @@ Tests are fully offline and deterministic, using synthetic fixtures and mocks wi
 |-- core/                # static analysis engine, string/IOC extractor, and VirusTotal client
 |   `-- rules/           # bundled YARA rules
 |-- docs/                # usage guide and architecture diagrams
-|-- gui/                 # placeholder for future GUI
+|-- gui/                 # placeholder for future desktop GUI
+|-- web/                 # interactive localhost web workbench (server + static UI)
 |-- tests/               # pytest test suite and synthetic PE builder
 |-- .github/             # CI workflow and issue/PR templates
 |-- pyproject.toml       # package metadata, dependencies, and console script entry point

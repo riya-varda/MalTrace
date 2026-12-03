@@ -575,3 +575,19 @@ def test_repository_env_file_is_not_read(cli_env, fake_analyzer, monkeypatch):
         "VirusTotal API key is not provided" in message
         for message in error_messages(cli_env)
     )
+
+
+def test_web_flag_launches_server(monkeypatch):
+    import web.server as web_server
+
+    called = {}
+
+    def fake_serve(host="127.0.0.1", port=8765, open_browser=True):
+        called["host"] = host
+        called["port"] = port
+        called["open_browser"] = open_browser
+
+    monkeypatch.setattr(web_server, "serve", fake_serve)
+    run_cli(monkeypatch, "--web", "--host", "127.0.0.1", "--port", "9001", "--no-browser")
+
+    assert called == {"host": "127.0.0.1", "port": 9001, "open_browser": False}

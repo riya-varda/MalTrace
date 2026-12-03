@@ -156,7 +156,36 @@ def main() -> None:
         help="Generate an HTML AI analysis report under reports/",
     )
 
+    # Interactive Web Workbench
+    parser.add_argument(
+        "--web",
+        action="store_true",
+        help="Launch the interactive local web frontend",
+    )
+    parser.add_argument(
+        "--host",
+        default="127.0.0.1",
+        help="Host for --web server (default: 127.0.0.1)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8765,
+        help="Port for --web server (default: 8765)",
+    )
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Do not automatically open a browser when starting --web",
+    )
+
     args = parser.parse_args()
+    if args.web:
+        from web.server import serve
+
+        serve(host=args.host, port=args.port, open_browser=not args.no_browser)
+        return
+
     if args.file is None:
         parser.print_help()
         return
